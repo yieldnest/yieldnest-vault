@@ -582,6 +582,26 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
         assertEqThreshold(totalSupplyBeforeProcessing, expectedTotalSupply, 5000, "totalSupply should match expected");
     }
 
+    function test_setAlwaysComputeTotalAssets_disablingDoesNotChargeFeesOnDeposits() public {
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(true);
+
+        vm.prank(alice);
+        vault.deposit(100 ether, alice);
+
+        uint256 supplyBefore = vault.totalSupply();
+        address recipient = hooks.performanceFeeRecipient();
+        uint256 feeSharesBefore = vault.balanceOf(recipient);
+
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+
+        assertFalse(vault.alwaysComputeTotalAssets());
+        assertEq(vault.totalBaseAssets(), 100 ether, "cache should include the deposit");
+        assertEq(vault.balanceOf(recipient), feeSharesBefore, "deposit principal should earn no performance fee");
+        assertEq(vault.totalSupply(), supplyBefore, "switching modes should not dilute depositors");
+    }
+
     function test_AfterProcessAccounting_RevertsWhenAlwaysComputeIsOn() public {
         // Enable alwaysComputeTotalAssets
         vm.prank(ASSET_MANAGER);
