@@ -19,6 +19,21 @@ import {IHooks} from "src/interface/IHooks.sol";
 import {IFeeHooks} from "src/interface/IFeeHooks.sol";
 import {ProcessorUtils} from "test/utils/ProcessorUtils.sol";
 
+import {MockNoOpHooks} from "test/unit/mocks/MockNoOpHooks.sol";
+
+contract MockAccountingIncreaseGuard is MockNoOpHooks {
+    error IncreaseExceedsFivePercent(uint256 beforeAssets, uint256 afterAssets);
+
+    constructor(IVault vault_) MockNoOpHooks(vault_) {}
+
+    function afterProcessAccounting(AfterProcessAccountingParams memory params) external view override onlyVault {
+        uint256 beforeAssets = params.totalAssetsBeforeAccounting;
+        if (params.totalAssetsAfterAccounting > beforeAssets + beforeAssets / 20) {
+            revert IncreaseExceedsFivePercent(beforeAssets, params.totalAssetsAfterAccounting);
+        }
+    }
+}
+
 contract VaultAccountingUnitTest is Test, AssertUtils, MainnetActors, Etches {
     using Math for uint256;
 
@@ -67,6 +82,28 @@ contract VaultAccountingUnitTest is Test, AssertUtils, MainnetActors, Etches {
 
         vm.prank(PROCESSOR);
         vault.processor(targets, values, data);
+    }
+
+    function test_AccountingGuard_allowsLiveToCachedSwitchAfterPrincipalDeposit() public {
+        MockAccountingIncreaseGuard guard = new MockAccountingIncreaseGuard(IVault(address(vault)));
+        IHooks.Config memory config;
+        config.afterProcessAccounting = true;
+        guard.setConfig(config);
+        vm.prank(HOOKS_MANAGER);
+        vault.setHooks(address(guard));
+
+        vm.prank(alice);
+        vault.deposit(100 ether, alice);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(true);
+        vm.prank(bob);
+        vault.deposit(50 ether, bob);
+
+        // Only principal changed. Switching modes should establish the 150 WETH baseline.
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+        assertFalse(vault.alwaysComputeTotalAssets());
+        assertEq(vault.totalBaseAssets(), 150 ether);
     }
 
     function test_Vault_Accounting_convertToShares(uint256 assets, bool alwaysComputeTotalAssets) public {
