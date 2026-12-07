@@ -12,6 +12,7 @@ import {MainnetActors} from "script/Actors.sol";
 import {MockSTETH} from "test/unit/mocks/MockST_ETH.sol";
 import {IVault} from "src/interface/IVault.sol";
 import {MockERC20} from "test/unit/mocks/MockERC20.sol";
+import {MockProvider} from "test/unit/mocks/MockProvider.sol";
 import {IERC4626} from "src/Common.sol";
 import {Provider} from "src/module/Provider.sol";
 import {IERC20} from "src/Common.sol";
@@ -67,6 +68,32 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
 
         vm.prank(caller);
         weth.approve(address(vault), type(uint256).max);
+    }
+
+    function test_ProcessAccounting_ChargesFeeOnFiftyPercentOracleRateIncrease() public {
+        MockProvider provider = MockProvider(vault.provider());
+        provider.setRate(MC.METH, 1 ether);
+        deal(MC.METH, alice, 100 ether);
+        vm.startPrank(alice);
+        IERC20(MC.METH).approve(address(vault), 100 ether);
+        uint256 depositShares = vault.depositAsset(MC.METH, 100 ether, alice);
+        vm.stopPrank();
+
+        address recipient = hooks.performanceFeeRecipient();
+        provider.setRate(MC.METH, 1.5 ether);
+        assertEq(vault.computeTotalAssets(), 150 ether);
+        assertEq(vault.totalBaseAssets(), 100 ether);
+        assertEq(vault.balanceOf(recipient), 0);
+
+        vault.processAccounting();
+        assertEq(vault.totalBaseAssets(), 150 ether);
+        assertEq(IERC20(MC.METH).balanceOf(address(vault)), 100 ether);
+        uint256 feeShares = vault.balanceOf(recipient);
+        assertEq(vault.totalSupply(), depositShares + feeShares);
+        assertApproxEqAbs(vault.convertToAssets(feeShares), 5 ether, 1, "10% fee on the 50 WETH revaluation");
+
+        vault.processAccounting();
+        assertEq(vault.balanceOf(recipient), feeShares, "same valuation must not earn a second fee");
     }
 
     function test_ProcessAccounting_Basic() public {
