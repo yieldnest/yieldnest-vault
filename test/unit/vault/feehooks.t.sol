@@ -105,6 +105,28 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
         assertEq(vault.totalAssets(), 1 ether + yield, "vault's total assets should be equal to 1 ether + yield");
     }
 
+    function test_ProcessAccounting_ChargesPerformanceFeeOnRecoveryAfterRecordedLoss() public {
+        address recipient = hooks.performanceFeeRecipient();
+        vm.prank(alice);
+        uint256 shares = vault.deposit(100 ether, alice);
+
+        // Model a loss followed by recovery, with no shareholder deposits or exits in between.
+        vm.prank(address(vault));
+        weth.transfer(caller, 20 ether);
+        vault.processAccounting();
+        assertEq(vault.totalBaseAssets(), 80 ether);
+        assertEq(vault.balanceOf(recipient), 0);
+        assertEq(vault.totalSupply(), shares);
+
+        vm.prank(caller);
+        weth.transfer(address(vault), 20 ether);
+        vault.processAccounting();
+        uint256 feeShares = vault.balanceOf(recipient);
+        assertEq(vault.totalBaseAssets(), 100 ether);
+        assertEq(vault.totalSupply(), shares + feeShares);
+        assertApproxEqAbs(vault.convertToAssets(feeShares), 2 ether, 1, "10% fee on the 20 WETH recovery");
+    }
+
     function test_ProcessAccounting_Yield_Same_As_TotalAssets() public {
         uint256 performanceFeeWad = 1 ether;
 
