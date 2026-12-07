@@ -219,6 +219,7 @@ abstract contract BaseStrategy is BaseVault, IBaseStrategy {
         returns (uint256 shares)
     {
         shares = _withdrawAsset(asset(), assets, receiver, owner);
+        emit Withdraw(_msgSender(), receiver, owner, assets, shares);
     }
 
     /**
@@ -334,6 +335,7 @@ abstract contract BaseStrategy is BaseVault, IBaseStrategy {
         returns (uint256 assets)
     {
         assets = _redeemAsset(asset(), shares, receiver, owner);
+        emit Withdraw(_msgSender(), receiver, owner, assets, shares);
     }
 
     /**

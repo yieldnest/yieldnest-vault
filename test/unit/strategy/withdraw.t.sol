@@ -5,7 +5,7 @@ import {Test} from "lib/forge-std/src/Test.sol";
 import {Etches} from "test/unit/helpers/Etches.sol";
 import {WETH9} from "test/unit/mocks/MockWETH.sol";
 import {Math} from "src/Common.sol";
-import {IERC20} from "src/Common.sol";
+import {IERC20, IERC4626} from "src/Common.sol";
 import {MockStrategy} from "test/unit/mocks/MockStrategy.sol";
 import {MainnetActors} from "script/Actors.sol";
 import {SetupStrategy} from "test/unit/helpers/SetupStrategy.sol";
@@ -45,6 +45,40 @@ contract StrategyWithdrawUnitTest is Test, Etches, MainnetActors {
 
         vm.prank(ASSET_MANAGER);
         strategy.setAssetWithdrawable(address(weth), true);
+    }
+
+    function setupDelegatedExit() internal {
+        vm.prank(FEE_MANAGER);
+        strategy.setBaseWithdrawalFee(uint64(FeeMath.BASIS_POINT_SCALE / 100));
+        vm.startPrank(alice);
+        strategy.deposit(100 ether, alice);
+        strategy.approve(address(this), type(uint256).max);
+        vm.stopPrank();
+    }
+
+    function expectExitEvents(address receiver, uint256 assets, uint256 shares) internal {
+        vm.expectEmit(address(strategy), 1);
+        emit IVault.WithdrawAsset(address(this), receiver, alice, address(weth), assets, shares);
+        vm.expectEmit(address(strategy), 1);
+        emit IERC4626.Withdraw(address(this), receiver, alice, assets, shares);
+    }
+
+    function test_Strategy_withdrawEmitsBothExitEvents() public {
+        setupDelegatedExit();
+        address receiver = makeAddr("receiver");
+        uint256 assets = 10 ether;
+        uint256 shares = strategy.previewWithdraw(assets);
+        expectExitEvents(receiver, assets, shares);
+        strategy.withdraw(assets, receiver, alice);
+    }
+
+    function test_Strategy_redeemEmitsBothExitEvents() public {
+        setupDelegatedExit();
+        address receiver = makeAddr("receiver");
+        uint256 shares = 10 ether;
+        uint256 assets = strategy.previewRedeem(shares);
+        expectExitEvents(receiver, assets, shares);
+        strategy.redeem(shares, receiver, alice);
     }
 
     function test_Strategy_Withdraw_Revert_AssetNotWithdrawable() public {
