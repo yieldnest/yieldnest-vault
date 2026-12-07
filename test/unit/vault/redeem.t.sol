@@ -63,6 +63,21 @@ contract VaultRedeemUnitTest is Test, MainnetActors, Etches, AssertUtils {
         vault.processor(targets, values, data);
     }
 
+    function test_maxRedeem_quoteFitsBufferLiquidity() public {
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(true);
+        vm.prank(alice);
+        vault.deposit(100, alice);
+        allocateToBuffer(3);
+
+        // Including virtual offsets, 201 assets and 100 shares give a price of two.
+        vm.prank(alice);
+        weth.transfer(address(vault), 101);
+        assertEq(vault.previewRedeem(1), 2);
+        uint256 quotedShares = vault.maxRedeem(alice);
+        assertLe(vault.previewRedeem(quotedShares), 3, "quoted redemption exceeds liquid assets");
+    }
+
     function test_Vault_previewRedeem(uint256 shares, bool alwaysComputeTotalAssets) external {
         if (shares < 2) return;
         if (shares > 100_000 ether) return;

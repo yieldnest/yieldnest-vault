@@ -47,6 +47,46 @@ contract StrategyRedeemUnitTest is Test, Etches, MainnetActors {
         strategy.setAssetWithdrawable(address(weth), true);
     }
 
+    function test_maxWithdrawAsset_nonAllocatorOwner() public {
+        vm.prank(alice);
+        strategy.deposit(1 ether, alice);
+        vm.prank(ALLOCATOR_MANAGER);
+        strategy.setHasAllocator(true);
+
+        vm.prank(alice);
+        assertEq(strategy.maxWithdrawAsset(address(weth), alice), 0, "non-allocator cannot exit directly");
+    }
+
+    function test_maxRedeemAsset_nonAllocatorOwner() public {
+        vm.prank(alice);
+        strategy.deposit(1 ether, alice);
+        vm.prank(ALLOCATOR_MANAGER);
+        strategy.setHasAllocator(true);
+
+        vm.prank(alice);
+        assertEq(strategy.maxRedeemAsset(address(weth), alice), 0, "non-allocator cannot exit directly");
+    }
+
+    function test_maxWithdraw_nonAllocatorOwner() public {
+        vm.prank(alice);
+        strategy.deposit(1 ether, alice);
+        vm.prank(ALLOCATOR_MANAGER);
+        strategy.setHasAllocator(true);
+
+        vm.prank(alice);
+        assertEq(strategy.maxWithdraw(alice), 0, "non-allocator cannot exit directly");
+    }
+
+    function test_maxRedeem_nonAllocatorOwner() public {
+        vm.prank(alice);
+        strategy.deposit(1 ether, alice);
+        vm.prank(ALLOCATOR_MANAGER);
+        strategy.setHasAllocator(true);
+
+        vm.prank(alice);
+        assertEq(strategy.maxRedeem(alice), 0, "non-allocator cannot exit directly");
+    }
+
     function test_Strategy_Redeem_OnlyAllocator() public {
         // Give Alice some shares
         vm.startPrank(alice);
