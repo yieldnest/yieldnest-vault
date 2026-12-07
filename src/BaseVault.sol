@@ -895,6 +895,10 @@ abstract contract BaseVault is IVault, ERC20PermitUpgradeable, AccessControlUpgr
         virtual
         onlyRole(ASSET_MANAGER_ROLE)
     {
+        // When switching from live to cached accounting, start fee accrual at the current portfolio value.
+        if (!alwaysComputeTotalAssets_ && alwaysComputeTotalAssets()) {
+            VaultLib.updateTotalAssets();
+        }
         VaultLib.setAlwaysComputeTotalAssets(alwaysComputeTotalAssets_);
 
         if (!alwaysComputeTotalAssets_) {

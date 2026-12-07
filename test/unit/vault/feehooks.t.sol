@@ -651,6 +651,27 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
         assertEq(vault.totalSupply(), supplyBefore, "switching modes should not dilute depositors");
     }
 
+    function test_setAlwaysComputeTotalAssets_chargesOnlyOnYieldEarnedAfterCutover() public {
+        vm.prank(alice);
+        vault.deposit(100 ether, alice);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(true);
+
+        vm.prank(alice);
+        weth.transfer(address(vault), 20 ether);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+        address recipient = hooks.performanceFeeRecipient();
+        assertEq(vault.totalBaseAssets(), 120 ether);
+        assertEq(vault.balanceOf(recipient), 0);
+
+        vm.prank(alice);
+        weth.transfer(address(vault), 10 ether);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+        assertApproxEqAbs(vault.convertToAssets(vault.balanceOf(recipient)), 1 ether, 1);
+    }
+
     function test_AfterProcessAccounting_RevertsWhenAlwaysComputeIsOn() public {
         // Enable alwaysComputeTotalAssets
         vm.prank(ASSET_MANAGER);

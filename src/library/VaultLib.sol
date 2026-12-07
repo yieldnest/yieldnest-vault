@@ -436,6 +436,11 @@ library VaultLib {
         }
     }
 
+    function updateTotalAssets() public returns (uint256 totalBaseAssets) {
+        totalBaseAssets = IVault(address(this)).computeTotalAssets();
+        getVaultStorage().totalAssets = totalBaseAssets;
+    }
+
     /**
      * @notice Processes the accounting of the vault by calculating the total base balance.
      */
@@ -458,9 +463,7 @@ library VaultLib {
             })
         );
 
-        // update total base assets
-        uint256 totalBaseAssetsAfterAccounting = _vault.computeTotalAssets();
-        vaultStorage.totalAssets = totalBaseAssetsAfterAccounting;
+        uint256 totalBaseAssetsAfterAccounting = updateTotalAssets();
 
         // solhint-disable-next-line not-rely-on-time
         emit IVault.ProcessAccounting(block.timestamp, totalBaseAssetsBeforeAccounting, totalBaseAssetsAfterAccounting);
