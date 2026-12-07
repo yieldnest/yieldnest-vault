@@ -12,6 +12,7 @@ import {MainnetActors} from "script/Actors.sol";
 import {MockSTETH} from "test/unit/mocks/MockST_ETH.sol";
 import {IVault} from "src/interface/IVault.sol";
 import {MockERC20} from "test/unit/mocks/MockERC20.sol";
+import {MockProvider} from "test/unit/mocks/MockProvider.sol";
 import {IERC4626} from "src/Common.sol";
 import {Provider} from "src/module/Provider.sol";
 import {IERC20} from "src/Common.sol";
@@ -69,6 +70,32 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
         weth.approve(address(vault), type(uint256).max);
     }
 
+    function test_ProcessAccounting_ChargesFeeOnFiftyPercentOracleRateIncrease() public {
+        MockProvider provider = MockProvider(vault.provider());
+        provider.setRate(MC.METH, 1 ether);
+        deal(MC.METH, alice, 100 ether);
+        vm.startPrank(alice);
+        IERC20(MC.METH).approve(address(vault), 100 ether);
+        uint256 depositShares = vault.depositAsset(MC.METH, 100 ether, alice);
+        vm.stopPrank();
+
+        address recipient = hooks.performanceFeeRecipient();
+        provider.setRate(MC.METH, 1.5 ether);
+        assertEq(vault.computeTotalAssets(), 150 ether);
+        assertEq(vault.totalBaseAssets(), 100 ether);
+        assertEq(vault.balanceOf(recipient), 0);
+
+        vault.processAccounting();
+        assertEq(vault.totalBaseAssets(), 150 ether);
+        assertEq(IERC20(MC.METH).balanceOf(address(vault)), 100 ether);
+        uint256 feeShares = vault.balanceOf(recipient);
+        assertEq(vault.totalSupply(), depositShares + feeShares);
+        assertApproxEqAbs(vault.convertToAssets(feeShares), 5 ether, 1, "10% fee on the 50 WETH revaluation");
+
+        vault.processAccounting();
+        assertEq(vault.balanceOf(recipient), feeShares, "same valuation must not earn a second fee");
+    }
+
     function test_ProcessAccounting_Basic() public {
         // alice deposits 1 ether to vault
         vm.startPrank(alice);
@@ -103,6 +130,28 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
             "vault's total supply should be equal to shares + performance fee shares received"
         );
         assertEq(vault.totalAssets(), 1 ether + yield, "vault's total assets should be equal to 1 ether + yield");
+    }
+
+    function test_ProcessAccounting_ChargesPerformanceFeeOnRecoveryAfterRecordedLoss() public {
+        address recipient = hooks.performanceFeeRecipient();
+        vm.prank(alice);
+        uint256 shares = vault.deposit(100 ether, alice);
+
+        // Model a loss followed by recovery, with no shareholder deposits or exits in between.
+        vm.prank(address(vault));
+        weth.transfer(caller, 20 ether);
+        vault.processAccounting();
+        assertEq(vault.totalBaseAssets(), 80 ether);
+        assertEq(vault.balanceOf(recipient), 0);
+        assertEq(vault.totalSupply(), shares);
+
+        vm.prank(caller);
+        weth.transfer(address(vault), 20 ether);
+        vault.processAccounting();
+        uint256 feeShares = vault.balanceOf(recipient);
+        assertEq(vault.totalBaseAssets(), 100 ether);
+        assertEq(vault.totalSupply(), shares + feeShares);
+        assertApproxEqAbs(vault.convertToAssets(feeShares), 2 ether, 1, "10% fee on the 20 WETH recovery");
     }
 
     function test_ProcessAccounting_Yield_Same_As_TotalAssets() public {
@@ -580,6 +629,47 @@ contract FeeHooksUnitTest is Test, MainnetActors, Etches, AssertUtils {
         assertEq(vault.balanceOf(FEE_MANAGER), 0, "FEE_MANAGER should have no shares");
         assertEqThreshold(totalAssets, expectedTotalAssets, 5000, "totalAssets should match expected");
         assertEqThreshold(totalSupplyBeforeProcessing, expectedTotalSupply, 5000, "totalSupply should match expected");
+    }
+
+    function test_setAlwaysComputeTotalAssets_disablingDoesNotChargeFeesOnDeposits() public {
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(true);
+
+        vm.prank(alice);
+        vault.deposit(100 ether, alice);
+
+        uint256 supplyBefore = vault.totalSupply();
+        address recipient = hooks.performanceFeeRecipient();
+        uint256 feeSharesBefore = vault.balanceOf(recipient);
+
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+
+        assertFalse(vault.alwaysComputeTotalAssets());
+        assertEq(vault.totalBaseAssets(), 100 ether, "cache should include the deposit");
+        assertEq(vault.balanceOf(recipient), feeSharesBefore, "deposit principal should earn no performance fee");
+        assertEq(vault.totalSupply(), supplyBefore, "switching modes should not dilute depositors");
+    }
+
+    function test_setAlwaysComputeTotalAssets_chargesOnlyOnYieldEarnedAfterCutover() public {
+        vm.prank(alice);
+        vault.deposit(100 ether, alice);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(true);
+
+        vm.prank(alice);
+        weth.transfer(address(vault), 20 ether);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+        address recipient = hooks.performanceFeeRecipient();
+        assertEq(vault.totalBaseAssets(), 120 ether);
+        assertEq(vault.balanceOf(recipient), 0);
+
+        vm.prank(alice);
+        weth.transfer(address(vault), 10 ether);
+        vm.prank(ASSET_MANAGER);
+        vault.setAlwaysComputeTotalAssets(false);
+        assertApproxEqAbs(vault.convertToAssets(vault.balanceOf(recipient)), 1 ether, 1);
     }
 
     function test_AfterProcessAccounting_RevertsWhenAlwaysComputeIsOn() public {

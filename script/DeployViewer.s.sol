@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Script, stdJson} from "lib/forge-std/src/Script.sol";
 
-import {MaxVaultViewer} from "src/utils/MaxVaultViewer.sol";
+import {MaxVaultViewer} from "views/MaxVaultViewer.sol";
 import {MainnetContracts as MC} from "script/Contracts.sol";
 import {MainnetActors, IActors} from "script/Actors.sol";
 

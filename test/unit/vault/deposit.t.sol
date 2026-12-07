@@ -75,6 +75,25 @@ contract VaultDepositUnitTest is Test, MainnetActors, Etches {
         assertEq(vault.totalAssets(), depositAmount, "Total assets did not increase correctly");
     }
 
+    function test_Vault_deposit_oneWeiMintsZeroSharesAfterYield() public {
+        vm.prank(alice);
+        vault.deposit(100 ether, alice);
+
+        // Model accrued WETH yield so one wei now buys less than one share unit.
+        deal(address(weth), address(vault), 101 ether);
+        vault.processAccounting();
+        assertEq(vault.previewDeposit(1 wei), 0);
+
+        // Zero shares is acceptable for this dust deposit because one wei buys less than the smallest share unit.
+        uint256 supplyBefore = vault.totalSupply();
+        uint256 balanceBefore = weth.balanceOf(alice);
+        vm.prank(alice);
+        uint256 sharesMinted = vault.deposit(1 wei, alice);
+        assertEq(sharesMinted, 0);
+        assertEq(vault.totalSupply(), supplyBefore);
+        assertEq(weth.balanceOf(alice), balanceBefore - 1 wei);
+    }
+
     function test_Vault_deposit_1_wei(bool alwaysComputeTotalAssets) public {
         uint256 depositAmount = 1 wei;
 

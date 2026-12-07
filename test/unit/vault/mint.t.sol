@@ -48,6 +48,18 @@ contract VaultMintUnitTest is Test, MainnetActors, Etches {
         weth.approve(address(vault), type(uint256).max);
     }
 
+    function test_maxMint_inactiveDefaultAsset() public {
+        vm.prank(ASSET_MANAGER);
+        vault.updateAsset(0, IVault.AssetUpdateFields({active: false}));
+        assertEq(vault.maxMint(alice), 0, "inactive default asset has no capacity");
+    }
+
+    function test_maxDeposit_inactiveDefaultAsset() public {
+        vm.prank(ASSET_MANAGER);
+        vault.updateAsset(0, IVault.AssetUpdateFields({active: false}));
+        assertEq(vault.maxDeposit(alice), 0, "inactive default asset has no capacity");
+    }
+
     function test_Vault_mint(uint256 mintAmount, bool alwaysComputeTotalAssets) public {
         if (mintAmount < 10) return;
         if (mintAmount > 100_000 ether) return;

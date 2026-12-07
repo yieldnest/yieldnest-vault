@@ -49,5 +49,5 @@ contract MockNoOpHooks is IHooks {
 
     function beforeProcessAccounting(BeforeProcessAccountingParams memory /* params */ ) external override onlyVault {}
 
-    function afterProcessAccounting(AfterProcessAccountingParams memory /* params */ ) external override onlyVault {}
+    function afterProcessAccounting(AfterProcessAccountingParams memory /* params */ ) external virtual override onlyVault {}
 }

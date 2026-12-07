@@ -14,7 +14,7 @@ import {BaseRules} from "script/rules/BaseRules.sol";
 import {OriginRules} from "script/rules/OriginRules.sol";
 import {StakedEtherRules} from "script/rules/StakedEtherRules.sol";
 import {IVaultViewer} from "src/interface/IVaultViewer.sol";
-import {MaxVaultViewer} from "src/utils/MaxVaultViewer.sol";
+import {MaxVaultViewer} from "views/MaxVaultViewer.sol";
 import {IERC4626} from "src/Common.sol";
 
 library VaultVerification {
