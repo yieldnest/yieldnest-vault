@@ -8,7 +8,7 @@ import {Vault} from "src/Vault.sol";
 import {TimelockController, TransparentUpgradeableProxy} from "src/Common.sol";
 import {MainnetActors} from "script/Actors.sol";
 import {MainnetContracts as MC} from "script/Contracts.sol";
-import {MaxVaultViewer} from "src/utils/MaxVaultViewer.sol";
+import {MaxVaultViewer} from "views/MaxVaultViewer.sol";
 
 contract SetupVault is Test, MainnetActors {
     function deployViewer(Vault vault_) public returns (MaxVaultViewer viewer) {

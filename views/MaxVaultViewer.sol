@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IVault} from "src/BaseVault.sol";
 import {IERC20Metadata, AccessControlUpgradeable} from "src/Common.sol";
-import {BaseVaultViewer} from "src/utils/BaseVaultViewer.sol";
+import {BaseVaultViewer} from "views/BaseVaultViewer.sol";
 
 contract MaxVaultViewer is BaseVaultViewer, AccessControlUpgradeable {
     bytes32 public constant UPDATER_ROLE = keccak256("UPDATER_ROLE");

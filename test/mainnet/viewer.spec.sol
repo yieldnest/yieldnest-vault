@@ -6,7 +6,7 @@ import {Vault} from "src/Vault.sol";
 import {IProvider} from "src/interface/IProvider.sol";
 import {MainnetContracts as MC} from "script/Contracts.sol";
 import {MainnetActors} from "script/Actors.sol";
-import {MaxVaultViewer} from "src/utils/MaxVaultViewer.sol";
+import {MaxVaultViewer} from "views/MaxVaultViewer.sol";
 import {IVaultViewer} from "src/interface/IVaultViewer.sol";
 import {IERC20Metadata, Math} from "src/Common.sol";
 import {TransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";

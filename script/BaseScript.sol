@@ -7,7 +7,7 @@ import {IProvider} from "src/interface/IProvider.sol";
 import {IActors, MainnetActors} from "script/Actors.sol";
 import {L1Contracts, IContracts} from "script/Contracts.sol";
 import {IVaultViewer} from "src/interface/IVaultViewer.sol";
-import {BaseVaultViewer} from "src/utils/BaseVaultViewer.sol";
+import {BaseVaultViewer} from "views/BaseVaultViewer.sol";
 import {Vault} from "src/Vault.sol";
 import {Withdrawer} from "src/withdraws/Withdrawer.sol";
 
