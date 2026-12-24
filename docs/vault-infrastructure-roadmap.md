@@ -8,6 +8,8 @@ The goal is to launch a vault from reviewed components without writing new Solid
 
 [Priorities](#engineering-priorities) · [Component inventory](#component-inventory) · [Risk controls](#risk-controls) · [Launch workflow](#repeatable-launch-workflow) · [Vault templates](#vault-templates) · [Repository layout](#suggested-repository-layout)
 
+[Worked example — curator permissions, portfolio limits and configuration SDK](curator-mandates.md)
+
 ## Engineering priorities
 
 Rank reflects reuse across vaults and engineering dependencies. Effort is relative. Any control required by a particular mandate becomes a launch prerequisite regardless of rank. A leveraged vault, for example, needs position accounting and debt limits before it accepts capital.
